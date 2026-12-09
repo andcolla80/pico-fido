@@ -63,6 +63,14 @@ configure_bool_option(
     "OTP Application: \t\t disabled"
 )
 
+option(ENABLE_PIV_APP "Enable/disable PIV application" ON)
+configure_bool_option(
+    ENABLE_PIV_APP
+    ENABLE_PIV_APP
+    "PIV Application: 		 enabled"
+    "PIV Application: 		 disabled"
+)
+
 option(DISABLE_PICO_VAULT "Disable Pico Vault support" OFF)
 configure_bool_option(
     DISABLE_PICO_VAULT
@@ -87,8 +95,13 @@ option(FORCE_BUTTON_WAIT "Always require BOOT press for reset/selection" ON)
 if(FORCE_BUTTON_WAIT)
     add_compile_definitions(FORCE_BUTTON_WAIT=1)
 endif()
+# ESP32: CCID only after a long BOOT press (iOS workaround). OFF = CCID always on (needed for PIV).
+option(ESP_CCID_ON_DEMAND "ESP32: enable CCID only after long BOOT press" OFF)
+if(ESP_CCID_ON_DEMAND)
+    add_compile_definitions(ESP_CCID_ON_DEMAND=1)
+endif()
 
-if(ENABLE_OTP_APP OR ENABLE_OATH_APP)
+if(ENABLE_OTP_APP OR ENABLE_OATH_APP OR ENABLE_PIV_APP)
     set(USB_ITF_CCID 1)
     set(USB_ITF_WCID 1)
 else()
@@ -160,6 +173,33 @@ if(ENABLE_OTP_APP)
         ${CMAKE_CURRENT_LIST_DIR}/src/fido/otp_container.c
         ${CMAKE_CURRENT_LIST_DIR}/src/fido/otp.c
     )
+endif()
+
+if(ENABLE_PIV_APP)
+    list(APPEND SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_asym_keygen.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_attestation.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_authenticate.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_change_pin.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_get_data.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_get_metadata.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_get_serial.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_import_asym.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_move_key.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_piv_version.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_put_data.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_reset.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_reset_retry.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_select.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_set_mgmkey.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_set_retries.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/cmd_verify.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/piv_app.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/piv_support.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/piv_key_container.c
+        ${CMAKE_CURRENT_LIST_DIR}/src/piv/piv_object_provider.c
+    )
+    set(INCLUDES ${INCLUDES} ${CMAKE_CURRENT_LIST_DIR}/src/piv)
 endif()
 
 SET_VERSION(ver_major ver_minor "${CMAKE_CURRENT_LIST_DIR}/src/fido/version.h")
